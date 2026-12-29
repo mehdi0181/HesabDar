@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "966760329857",
+    "project_id": "hesabdar-44a3d",
+    "storage_bucket": "hesabdar-44a3d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:966760329857:android:fc82362f6ecafda0281380",
+        "android_client_info": {
+          "package_name": "com.aistudio.hesabdar.qmtvxb"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCUafjTj8bGcaCYUw6_Qg7qrD1de-uxJqU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
