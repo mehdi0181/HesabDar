@@ -28,6 +28,12 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
+      - name: Install Android Build Tools
+        run: |
+          set -euo pipefail
+          sdkmanager "build-tools;36.0.0"
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -35,7 +41,7 @@ jobs:
 
       - name: Prepare Debug Keystore
         run: |
-          set -e
+          set -euo pipefail
           keytool -genkeypair -v \
             -keystore debug.keystore \
             -storepass android \
@@ -77,10 +83,7 @@ jobs:
           printf '%s' "$RELEASE_KEYSTORE_BASE64" \
             | base64 --decode > "$KEYSTORE_PATH"
 
-          if [ ! -s "$KEYSTORE_PATH" ]; then
-            echo "ERROR: Keystore file is empty."
-            exit 1
-          fi
+          test -s "$KEYSTORE_PATH"
 
           keytool -list \
             -keystore "$KEYSTORE_PATH" \
@@ -88,6 +91,7 @@ jobs:
             -alias upload
 
           echo "KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=upload" >> "$GITHUB_ENV"
 
       - name: Build Signed Release APK
         if: github.event_name != 'pull_request'
@@ -102,11 +106,14 @@ jobs:
         if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
+
           APK="app/build/outputs/apk/release/app-release.apk"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
 
           test -s "$APK"
+          test -x "$APKSIGNER"
 
-          apksigner verify --verbose --print-certs "$APK"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
 
       - name: Upload Release APK
         if: github.event_name != 'pull_request'
