@@ -1,5 +1,5 @@
 
-name: Build Android APK
+name: Build HesabDar APK
 
 on:
   push:
@@ -7,6 +7,9 @@ on:
   pull_request:
     branches: [main, master]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build-apk:
@@ -31,35 +34,17 @@ jobs:
           gradle-version: current
 
       - name: Prepare Debug Keystore
-        id: debug_keystore
-        env:
-          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
-            echo "$DEBUG_KEYSTORE_BASE64" | base64 --decode > debug.keystore
-            echo "generated=false" >> "$GITHUB_OUTPUT"
-            echo "Using saved Debug Keystore."
-          else
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-
-            echo "generated=true" >> "$GITHUB_OUTPUT"
-            echo "A new Debug Keystore was generated."
-          fi
-
-      - name: Show Debug SHA-1
-        run: |
-          keytool -list -v \
+          set -e
+          keytool -genkeypair -v \
             -keystore debug.keystore \
+            -storepass android \
             -alias androiddebugkey \
-            -storepass android
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Build Debug APK
         run: gradle :app:assembleDebug --stacktrace
@@ -67,43 +52,72 @@ jobs:
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: Hesabdar-debug-apk
+          name: HesabDar-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-      - name: Upload Debug Keystore (first run only)
-        if: steps.debug_keystore.outputs.generated == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Hesabdar-debug-keystore
-          path: debug.keystore
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Build Release APK (when signing secrets are configured)
-        id: build_release
+      - name: Prepare Release Keystore
+        if: github.event_name != 'pull_request'
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
-            echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/my-upload-key.jks"
+          set -euo pipefail
 
-            KEYSTORE_PATH="$RUNNER_TEMP/my-upload-key.jks" \
-            gradle :app:assembleRelease --stacktrace
-
-            rm -f "$RUNNER_TEMP/my-upload-key.jks"
-            echo "built=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Release signing secrets not set; skipping release APK."
-            echo "built=false" >> "$GITHUB_OUTPUT"
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ] || \
+             [ -z "$STORE_PASSWORD" ] || \
+             [ -z "$KEY_PASSWORD" ]; then
+            echo "ERROR: Release signing secrets are missing."
+            exit 1
           fi
 
+          KEYSTORE_PATH="$RUNNER_TEMP/my-upload-key.jks"
+
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" \
+            | base64 --decode > "$KEYSTORE_PATH"
+
+          if [ ! -s "$KEYSTORE_PATH" ]; then
+            echo "ERROR: Keystore file is empty."
+            exit 1
+          fi
+
+          keytool -list \
+            -keystore "$KEYSTORE_PATH" \
+            -storepass "$STORE_PASSWORD" \
+            -alias upload
+
+          echo "KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+
+      - name: Build Signed Release APK
+        if: github.event_name != 'pull_request'
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          gradle :app:assembleRelease --stacktrace
+
+      - name: Verify Release APK
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+
+          test -s "$APK"
+
+          apksigner verify --verbose --print-certs "$APK"
+
       - name: Upload Release APK
-        if: steps.build_release.outputs.built == 'true'
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: Hesabdar-release-apk
+          name: HesabDar-Release-Signed
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+          retention-days: 30
+
+      - name: Clean Keystore
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/my-upload-key.jks"
