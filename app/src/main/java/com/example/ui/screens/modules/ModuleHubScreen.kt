@@ -111,12 +111,12 @@ fun ModuleHubScreen(
               .background(Color.White.copy(alpha = 0.2f)),
             contentAlignment = Alignment.Center,
           ) {
-            Icon(Icons.Rounded.AutoAwesome, contentDescription = "دستیار هوش مصنوعی", tint = Color.White, modifier = Modifier.size(28.dp))
+            Icon(Icons.Rounded.AutoAwesome, contentDescription = "دستیار هوشمند آفلاین", tint = Color.White, modifier = Modifier.size(28.dp))
           }
           Spacer(Modifier.width(12.dp))
           Column(modifier = Modifier.weight(1f)) {
-            Text("دستیار هوشمند حسابدار", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
-            Text("مشاوره فارسی، ثبت متنی هزینه و خواندن تصویر فاکتور", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f))
+            Text("دستیار هوشمند آفلاین", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("تحلیل حسابداری، پیش‌بینی، ثبت متنی و محاسبه‌گر بدون اینترنت", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f))
           }
         }
       }

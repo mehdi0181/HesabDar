@@ -75,6 +75,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.ai.OfflineFinancialSnapshot
 import com.example.ai.configureAppCheck
 import com.example.auth.signOut
 import com.example.data.AccountingRepository
@@ -302,9 +303,8 @@ private fun MainAccountingApp(
   val reminders by modulesVm.reminders.collectAsStateWithLifecycle()
   val customCategories by modulesVm.customCategories.collectAsStateWithLifecycle()
 
-  // AI Flows
+  // Offline Smart Assistant Flows
   val aiMessages by modulesVm.chatMessages.collectAsStateWithLifecycle()
-  val aiStreaming by modulesVm.aiStreamingText.collectAsStateWithLifecycle()
   val aiBusy by modulesVm.aiBusy.collectAsStateWithLifecycle()
   val aiError by modulesVm.aiError.collectAsStateWithLifecycle()
   val aiDraft by modulesVm.parsedDraft.collectAsStateWithLifecycle()
@@ -348,21 +348,33 @@ private fun MainAccountingApp(
     )
   }
 
-  val aiContext = remember(stats, settings, accounts, debts, inventory, goals) {
-    val topCats = stats.expenseByCategory.take(4).joinToString("، ") {
-      "${it.category.labelFa}: ${JalaliCalendar.formatAmount(it.total, true, settings.currency)}"
-    }.ifBlank { "ثبت نشده" }
-    buildString {
-      appendLine("ماه انتخاب‌شده: ${stats.selectedMonth.formatMonthYear()}")
-      appendLine("درآمد ماه: ${JalaliCalendar.formatAmount(stats.totalIncome, true, settings.currency)}")
-      appendLine("هزینه ماه: ${JalaliCalendar.formatAmount(stats.totalExpense, true, settings.currency)}")
-      appendLine("مانده خالص ماه: ${JalaliCalendar.formatAmount(stats.netBalance, true, settings.currency)}")
-      appendLine("نرخ پس‌انداز: ${stats.savingsRatePercent}٪")
-      appendLine("بودجه ماهانه: ${JalaliCalendar.formatAmount(settings.monthlyBudget, true, settings.currency)}")
-      appendLine("بیشترین دسته‌های هزینه: $topCats")
-      appendLine("مجموع حساب‌ها: ${JalaliCalendar.formatAmount(accounts.sumOf { it.balance }, true, settings.currency)}")
-      appendLine("تعداد صندوق پس‌انداز: ${goals.size} | اقلام کمبود انبار: ${inventory.count { it.quantity <= it.minAlertQty }}")
-    }
+  val allTxForAi = remember(transactionsState) {
+    (transactionsState as? UiState.Success)?.data ?: emptyList()
+  }
+
+  val offlineSnapshot = remember(
+    stats, allTxForAi, settings, accounts, debts, checks, installments, goals,
+    inventory, invoices, vehicleLogs, employees, journalEntries, familyMembers, currencies, reminders,
+  ) {
+    OfflineFinancialSnapshot(
+      stats = stats,
+      allTransactions = allTxForAi,
+      currency = settings.currency,
+      monthlyBudget = settings.monthlyBudget,
+      accounts = accounts,
+      debts = debts,
+      checks = checks,
+      installments = installments,
+      savingsGoals = goals,
+      inventory = inventory,
+      invoices = invoices,
+      vehicleLogs = vehicleLogs,
+      employees = employees,
+      journalEntries = journalEntries,
+      familyMembers = familyMembers,
+      currencies = currencies,
+      reminders = reminders,
+    )
   }
 
   GlassAtmosphereBackground {
@@ -379,14 +391,13 @@ private fun MainAccountingApp(
           when (currentMod) {
             AppModuleId.AI_ASSISTANT -> AiAssistantScreen(
               messages = aiMessages,
-              streamingText = aiStreaming,
               isBusy = aiBusy,
               errorMessage = aiError,
               parsedDraft = aiDraft,
-              financialContext = aiContext,
-              currency = settings.currency,
+              snapshot = offlineSnapshot,
               onAskAi = modulesVm::askAi,
               onParseText = modulesVm::parseNaturalTransaction,
+              onEvaluateCalculator = modulesVm::evaluateCalculator,
               onParseInvoiceBitmap = modulesVm::parseInvoiceBitmap,
               onConfirmSaveDraft = { draft ->
                 viewModel.saveTransaction(
@@ -402,6 +413,8 @@ private fun MainAccountingApp(
               },
               onDismissDraft = modulesVm::clearParsedDraft,
               onDismissError = modulesVm::clearAiError,
+              onClearChat = modulesVm::clearChat,
+              onShareReport = { text -> modulesVm.shareText("گزارش دستیار حسابدار آفلاین", text) },
               onBack = { activeModule = null },
             )
 

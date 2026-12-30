@@ -295,7 +295,7 @@ fun ExportAndSecurityScreen(
           Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("حسابدار — نسخه جامع ماژولار", fontWeight = FontWeight.Bold, color = tokens.onGlassPrimary)
             Text("سازنده: مهدی رهنما", style = MaterialTheme.typography.titleSmall, color = tokens.primaryAccent, fontWeight = FontWeight.Bold)
-            Text("همه ماژول‌ها، اسکن بارکد دوربین، قفل بیومتریک، چاپ و هوش مصنوعی فعال است.", style = MaterialTheme.typography.labelSmall, color = tokens.onGlassSecondary)
+            Text("همه ماژول‌ها، اسکن بارکد دوربین، قفل بیومتریک، چاپ و دستیار هوشمند آفلاین فعال است.", style = MaterialTheme.typography.labelSmall, color = tokens.onGlassSecondary)
           }
         }
       }

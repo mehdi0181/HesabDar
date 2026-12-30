@@ -19,7 +19,7 @@ import java.security.MessageDigest
 private val Context.appPrefsDataStore: DataStore<Preferences> by preferencesDataStore(name = "hesabdar_app_prefs")
 
 enum class AppModuleId(val titleFa: String, val subtitleFa: String) {
-  AI_ASSISTANT("دستیار هوش مصنوعی", "مشاور فارسی، ثبت متنی و خواندن فاکتور"),
+  AI_ASSISTANT("دستیار هوشمند آفلاین", "تحلیل حسابداری، ثبت سریع و محاسبه‌گر بدون اینترنت"),
   ACCOUNTS("حساب‌ها و بانک", "نقدی، کارت‌های بانکی و انتقال وجه"),
   DEBTS("بدهکاری و طلبکاری", "پرداخت مرحله‌ای، تسویه و یادآوری"),
   CHECKS("چک و اقساط", "چک دریافتی/پرداختی و مدیریت اقساط"),

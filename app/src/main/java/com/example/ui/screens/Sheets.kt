@@ -581,7 +581,7 @@ fun ThemeStudioSheet(
         }
       }
 
-      // 6 Curated Color Themes Grid (2 columns)
+      // Curated Color Themes Grid (2 columns)
       Text("تم‌های رنگی متنوع", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
       val rows = AppColorTheme.entries.chunked(2)
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -614,7 +614,12 @@ fun ThemeStudioSheet(
                   modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(theme.swatchStart, theme.swatchEnd))),
+                    .background(Brush.linearGradient(listOf(theme.swatchStart, theme.swatchEnd)))
+                    .border(
+                      width = if (theme == AppColorTheme.OBSIDIAN_SKY) 1.5.dp else 0.dp,
+                      color = if (theme == AppColorTheme.OBSIDIAN_SKY) theme.swatchEnd else Color.Transparent,
+                      shape = CircleShape,
+                    ),
                   contentAlignment = Alignment.Center,
                 ) {
                   if (selected) {
@@ -645,6 +650,9 @@ fun ThemeStudioSheet(
                   )
                 }
               }
+            }
+            if (pair.size == 1) {
+              Spacer(Modifier.weight(1f))
             }
           }
         }

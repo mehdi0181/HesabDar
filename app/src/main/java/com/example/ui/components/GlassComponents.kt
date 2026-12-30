@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.DashboardTab
+import com.example.ui.theme.AppColorTheme
 import com.example.ui.theme.ExpenseCoral
 import com.example.ui.theme.ExpenseCoralDeep
 import com.example.ui.theme.IncomeEmerald
@@ -138,7 +139,7 @@ fun GlassCard(
         shape = shape,
       )
       .border(
-        width = 1.dp,
+        width = if (tokens.theme == AppColorTheme.OBSIDIAN_SKY) 1.25.dp else 1.dp,
         brush = Brush.linearGradient(
           colors = listOf(tokens.glassBorderStart, tokens.glassBorderEnd),
         ),
@@ -165,7 +166,7 @@ fun GlassTabBar(
       .clip(shape)
       .background(tokens.glassFillBottom, shape)
       .border(
-        width = 1.dp,
+        width = if (tokens.theme == AppColorTheme.OBSIDIAN_SKY) 1.25.dp else 1.dp,
         brush = Brush.linearGradient(listOf(tokens.glassBorderStart, tokens.glassBorderEnd)),
         shape = shape,
       )
@@ -179,7 +180,11 @@ fun GlassTabBar(
       } else {
         Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
       }
-      val textColor = if (selected) Color.White else tokens.onGlassSecondary
+      val textColor = when {
+        selected && tokens.theme == AppColorTheme.OBSIDIAN_SKY && tokens.isDark -> Color(0xFF031018)
+        selected -> Color.White
+        else -> tokens.onGlassSecondary
+      }
 
       Box(
         modifier = Modifier
@@ -227,7 +232,7 @@ fun MonthSwitcherPill(
         shape,
       )
       .border(
-        width = 1.dp,
+        width = if (tokens.theme == AppColorTheme.OBSIDIAN_SKY) 1.25.dp else 1.dp,
         brush = Brush.linearGradient(listOf(tokens.glassBorderStart, tokens.glassBorderEnd)),
         shape = shape,
       ),
@@ -313,14 +318,22 @@ fun GlassBottomActionBar(
         .background(
           Brush.verticalGradient(
             colors = listOf(
-              if (tokens.isDark) Color(0xFF121C2E).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.80f),
-              if (tokens.isDark) Color(0xFF0A1220).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.68f),
+              when {
+                tokens.theme == AppColorTheme.OBSIDIAN_SKY && tokens.isDark -> Color(0xFF050B14).copy(alpha = 0.92f)
+                tokens.isDark -> Color(0xFF121C2E).copy(alpha = 0.78f)
+                else -> Color.White.copy(alpha = 0.80f)
+              },
+              when {
+                tokens.theme == AppColorTheme.OBSIDIAN_SKY && tokens.isDark -> Color(0xFF000000).copy(alpha = 0.96f)
+                tokens.isDark -> Color(0xFF0A1220).copy(alpha = 0.88f)
+                else -> Color.White.copy(alpha = 0.68f)
+              },
             ),
           ),
           shape = dockShape,
         )
         .border(
-          width = 1.dp,
+          width = if (tokens.theme == AppColorTheme.OBSIDIAN_SKY) 1.25.dp else 1.dp,
           brush = Brush.linearGradient(listOf(tokens.glassBorderStart, tokens.glassBorderEnd)),
           shape = dockShape,
         )

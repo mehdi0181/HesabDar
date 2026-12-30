@@ -5,8 +5,12 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ai.FinancialAiService
+import com.example.ai.OfflineAnalysisReport
+import com.example.ai.OfflineFinancialSnapshot
 import com.example.ai.ParsedTransactionDraft
 import com.example.data.BackupExportManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.example.data.local.AccountEntity
 import com.example.data.local.CheckEntity
 import com.example.data.local.CurrencyWalletEntity
@@ -653,34 +657,28 @@ class ModulesViewModel(
     }
   }
 
-  // --- Firebase AI Logic (Gemini) ---
-  fun askAi(prompt: String, financialContext: String) {
+  // --- 100% Offline Smart Accounting & Analytics Assistant ---
+  fun askAi(prompt: String, snapshot: OfflineFinancialSnapshot) {
     val clean = prompt.trim()
     if (clean.isEmpty() || _aiBusy.value) return
     _aiError.value = null
     _chatMessages.value = _chatMessages.value + AiChatMessage(isUser = true, text = clean)
     _aiBusy.value = true
-    _aiStreamingText.value = ""
 
     viewModelScope.launch {
       try {
-        val reply = aiService.streamFinancialAdvice(
-          prompt = clean,
-          financialContext = financialContext,
-          onChunk = { accumulated -> _aiStreamingText.value = accumulated },
-        )
-        _chatMessages.value = _chatMessages.value + AiChatMessage(isUser = false, text = reply)
-        _aiStreamingText.value = null
-      } catch (e: TimeoutCancellationException) {
-        _aiStreamingText.value = null
-        _aiError.value = "زمان پاسخ‌گویی به پایان رسید. دوباره تلاش کنید."
+        val report: OfflineAnalysisReport = withContext(Dispatchers.Default) {
+          aiService.analyzeOffline(clean, snapshot)
+        }
+        _chatMessages.value = _chatMessages.value + AiChatMessage(isUser = false, text = report.body)
+        if (report.extractedDraft != null) {
+          _parsedDraft.value = report.extractedDraft
+        }
       } catch (e: CancellationException) {
-        _aiStreamingText.value = null
         throw e
       } catch (e: Exception) {
-        Log.e(TAG, "AI chat failed", e)
-        _aiStreamingText.value = null
-        _aiError.value = e.localizedMessage ?: "خطا در ارتباط با دستیار هوش مصنوعی"
+        Log.e(TAG, "Offline analysis failed", e)
+        _aiError.value = "خطا در تحلیل آفلاین اطلاعات"
       } finally {
         _aiBusy.value = false
       }
@@ -696,18 +694,33 @@ class ModulesViewModel(
 
     viewModelScope.launch {
       try {
-        val draft = aiService.parseTransactionFromText(clean, currency)
+        val draft = withContext(Dispatchers.Default) {
+          aiService.parseTransactionFromText(clean, currency)
+        }
         _parsedDraft.value = draft
-      } catch (e: TimeoutCancellationException) {
-        _aiError.value = "زمان تحلیل متن به پایان رسید. دوباره تلاش کنید."
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        Log.e(TAG, "AI NL parse failed", e)
-        _aiError.value = e.localizedMessage ?: "خطا در تحلیل متن تراکنش"
+        _aiError.value = e.localizedMessage ?: "مبلغ معتبری در متن پیدا نشد."
       } finally {
         _aiBusy.value = false
       }
+    }
+  }
+
+  fun evaluateCalculator(text: String, currency: String) {
+    val clean = text.trim()
+    if (clean.isEmpty() || _aiBusy.value) return
+    _aiError.value = null
+    _chatMessages.value = _chatMessages.value + AiChatMessage(isUser = true, text = clean)
+    val result = aiService.evaluateCalculator(clean, currency)
+    if (result != null) {
+      _chatMessages.value = _chatMessages.value + AiChatMessage(isUser = false, text = result.body)
+    } else {
+      _chatMessages.value = _chatMessages.value + AiChatMessage(
+        isUser = false,
+        text = "فرمول قابل محاسبه تشخیص داده نشد. مثال:\n• وام ۵۰ میلیون ۲۴ ماه ۲۳ درصد\n• تخفیف ۱۵ درصد ۲ میلیون\n• مالیات ۱۰ درصد ۴ میلیون\n• 250000 * 4 + 50000",
+      )
     }
   }
 
@@ -719,19 +732,36 @@ class ModulesViewModel(
 
     viewModelScope.launch {
       try {
-        val draft = aiService.parseTransactionFromInvoiceImage(bitmap, currency)
-        _parsedDraft.value = draft
-      } catch (e: TimeoutCancellationException) {
-        _aiError.value = "زمان خواندن تصویر فاکتور به پایان رسید."
+        val code = aiService.scanInvoiceBarcodeOffline(bitmap)
+        if (code.isNullOrBlank()) {
+          _aiError.value = "بارکد یا QR معتبری در تصویر پیدا نشد. در حالت کاملاً آفلاین می‌توانید مبلغ و عنوان فاکتور را مستقیم در کادر بالا بنویسید تا فوراً ثبت شود."
+        } else {
+          val maybeDraft = runCatching { aiService.parseTransactionFromText(code, currency) }.getOrNull()
+          if (maybeDraft != null) {
+            _parsedDraft.value = maybeDraft
+          } else {
+            _chatMessages.value = _chatMessages.value + AiChatMessage(
+              isUser = false,
+              text = "کد بارکد/QR فاکتور به‌صورت آفلاین خوانده شد:\n$code\nبرای ثبت مبلغ این فاکتور، آن را در بخش «ثبت و محاسبه» وارد کنید.",
+            )
+            _events.tryEmit("کد فاکتور خوانده شد: $code")
+          }
+        }
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        Log.e(TAG, "AI invoice parse failed", e)
-        _aiError.value = e.localizedMessage ?: "خطا در استخراج اطلاعات فاکتور"
+        Log.e(TAG, "Offline barcode scan failed", e)
+        _aiError.value = "خطا در اسکن آفلاین بارکد فاکتور"
       } finally {
         _aiBusy.value = false
       }
     }
+  }
+
+  fun clearChat() {
+    _chatMessages.value = emptyList()
+    _aiStreamingText.value = null
+    _aiError.value = null
   }
 
   fun clearParsedDraft() {

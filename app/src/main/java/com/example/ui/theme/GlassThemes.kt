@@ -58,6 +58,12 @@ enum class AppColorTheme(
     swatchStart = Color(0xFFDB2777),
     swatchEnd = Color(0xFFA855F7),
   ),
+  OBSIDIAN_SKY(
+    titleFa = "مشکی آسمانی",
+    subtitleFa = "مشکی با حاشیه آبی آسمانی",
+    swatchStart = Color(0xFF02060D),
+    swatchEnd = Color(0xFF38BDF8),
+  ),
 }
 
 @Immutable
@@ -172,23 +178,65 @@ fun buildGlassTokens(
       accent2 = Color(0xFFA855F7),
       charts = listOf(Color(0xFFEC4899), Color(0xFFA855F7), Color(0xFFFB7185), Color(0xFF38BDF8), Color(0xFF34D399), Color(0xFFFBBF24)),
     ).pick(isDark)
+
+    AppColorTheme.OBSIDIAN_SKY -> ThemePaletteSeed(
+      darkBgTop = Color(0xFF000000),
+      darkBgBottom = Color(0xFF030A14),
+      lightBgTop = Color(0xFFF0F9FF),
+      lightBgBottom = Color(0xFFE0F2FE),
+      orb1 = Color(0xFF38BDF8),
+      orb2 = Color(0xFF0EA5E9),
+      orb3 = Color(0xFF0284C7),
+      accent1 = Color(0xFF0284C7),
+      accent2 = Color(0xFF38BDF8),
+      charts = listOf(Color(0xFF38BDF8), Color(0xFF0EA5E9), Color(0xFF22D3EE), Color(0xFF34D399), Color(0xFFFBBF24), Color(0xFFFB7185)),
+    ).pick(isDark)
   }
 
-  val baseGlassColor = if (isDark) Color.White else Color.White
+  val isObsidianSky = theme == AppColorTheme.OBSIDIAN_SKY
+  val baseGlassColor = if (isObsidianSky && isDark) Color(0xFF0A121E) else Color.White
+
+  val glassFillTop = if (isObsidianSky && isDark) {
+    baseGlassColor.copy(alpha = (fillAlpha + 0.56f).coerceIn(0.68f, 0.90f))
+  } else {
+    baseGlassColor.copy(alpha = (fillAlpha + if (isDark) 0.08f else 0.14f).coerceAtMost(0.92f))
+  }
+  val glassFillBottom = if (isObsidianSky && isDark) {
+    Color(0xFF02050A).copy(alpha = (fillAlpha + 0.60f).coerceIn(0.74f, 0.94f))
+  } else {
+    baseGlassColor.copy(alpha = (fillAlpha - 0.06f).coerceAtLeast(0.06f))
+  }
+
+  val glassBorderStart = if (isObsidianSky) {
+    Color(0xFF38BDF8).copy(alpha = if (isDark) 0.92f else 0.78f)
+  } else {
+    Color.White.copy(alpha = borderTopAlpha)
+  }
+  val glassBorderEnd = if (isObsidianSky) {
+    Color(0xFF0EA5E9).copy(alpha = if (isDark) 0.48f else 0.42f)
+  } else {
+    (if (isDark) accent2 else accent1).copy(alpha = borderBottomAlpha)
+  }
 
   return GlassTokens(
     isDark = isDark,
     theme = theme,
     backgroundTop = bgTop,
     backgroundBottom = bgBottom,
-    orbPrimary = orb1.copy(alpha = if (isDark) 0.42f else 0.34f),
-    orbSecondary = orb2.copy(alpha = if (isDark) 0.34f else 0.28f),
-    orbTertiary = orb3.copy(alpha = if (isDark) 0.26f else 0.20f),
-    glassFillTop = baseGlassColor.copy(alpha = (fillAlpha + if (isDark) 0.08f else 0.14f).coerceAtMost(0.92f)),
-    glassFillBottom = baseGlassColor.copy(alpha = (fillAlpha - 0.06f).coerceAtLeast(0.06f)),
-    glassBorderStart = (if (isDark) Color.White else Color.White).copy(alpha = borderTopAlpha),
-    glassBorderEnd = (if (isDark) accent2 else accent1).copy(alpha = borderBottomAlpha),
-    glassStrongFill = if (isDark) Color(0xFF141B2D).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.90f),
+    orbPrimary = orb1.copy(alpha = if (isObsidianSky && isDark) 0.16f else if (isDark) 0.42f else 0.34f),
+    orbSecondary = orb2.copy(alpha = if (isObsidianSky && isDark) 0.11f else if (isDark) 0.34f else 0.28f),
+    orbTertiary = orb3.copy(alpha = if (isObsidianSky && isDark) 0.08f else if (isDark) 0.26f else 0.20f),
+    glassFillTop = glassFillTop,
+    glassFillBottom = glassFillBottom,
+    glassBorderStart = glassBorderStart,
+    glassBorderEnd = glassBorderEnd,
+    glassStrongFill = if (isObsidianSky && isDark) {
+      Color(0xFF050A12).copy(alpha = 0.95f)
+    } else if (isDark) {
+      Color(0xFF141B2D).copy(alpha = 0.88f)
+    } else {
+      Color.White.copy(alpha = 0.90f)
+    },
     primaryAccent = if (isDark) accent2 else accent1,
     secondaryAccent = if (isDark) accent1 else accent2,
     onGlassPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A),
